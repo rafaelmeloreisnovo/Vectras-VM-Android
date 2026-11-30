@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: RAF TCG adversarial
+on:
+  push:
+    paths:
+      - 'engine/rmr/src/rmr_tcg_cache.c'
+      - 'engine/rmr/include/rmr_tcg_cache.h'
+      - 'demo_cli/src/rmr_tcg_cache_selftest.c'
+      - '.github/workflows/raf-tcg-adversarial.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: make build/demo/rmr_tcg_cache_selftest
+      - run: timeout 120s build/demo/rmr_tcg_cache_selftest
