@@ -214,6 +214,13 @@ public class MainSettingsManager extends AppCompatActivity
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             // Load the Preferences from the XML file
             setPreferencesFromResource(R.xml.settings, rootKey);
+            Preference virtualization = findPreference("rafVirtualizationInterfaces");
+            if (virtualization != null) {
+                virtualization.setOnPreferenceClickListener(preference -> {
+                    preference.setSummary(com.vectras.vm.qemu.KvmProbe.describeInterfaces());
+                    return true;
+                });
+            }
             Preference microbench = findPreference("rafFreestandingMicrobench");
             if (microbench != null) {
                 microbench.setOnPreferenceClickListener(preference -> {

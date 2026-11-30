@@ -115,7 +115,11 @@ public final class QemuArgsBuilder {
     }
 
     public static KvmProbe.ProbeResult applyAcceleration(ArrayList<String> params, String extras) {
-        KvmProbe.ProbeResult probe = KvmProbe.probe();
+        return applyAcceleration(params, extras, null);
+    }
+
+    public static KvmProbe.ProbeResult applyAcceleration(ArrayList<String> params, String extras, String guestArch) {
+        KvmProbe.ProbeResult probe = KvmProbe.forGuest(guestArch);
         if (hasAccelerationInExtras(extras)) {
             params.add("-name");
             params.add("KVM=EXTERNAL");
@@ -130,7 +134,7 @@ public final class QemuArgsBuilder {
                 params.add("accel=kvm:tcg,kernel-irqchip=on");
             }
             params.add("-name");
-            params.add("KVM=ON");
+            params.add("KVM=REQUESTED");
         } else {
             params.add("-accel");
             params.add("tcg,thread=multi");

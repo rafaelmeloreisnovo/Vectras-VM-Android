@@ -108,6 +108,12 @@
             app:iconSpaceReserved="false" />
 
         <Preference
+            android:key="rafVirtualizationInterfaces"
+            android:title="KVM / GenieZone · interfaces"
+            android:summary="Inspeção local; não habilita o hipervisor"
+            app:iconSpaceReserved="false" />
+
+        <Preference
             android:key="rafFreestandingMicrobench"
             android:title="@string/raf_microbench_title"
             android:summary="@string/raf_microbench_summary"

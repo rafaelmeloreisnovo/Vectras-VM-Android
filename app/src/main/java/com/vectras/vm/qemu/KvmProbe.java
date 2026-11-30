@@ -1,8 +1,11 @@
 package com.vectras.vm.qemu;
 
 import android.os.Build;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import java.io.FileDescriptor;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,6 +16,7 @@ import java.util.regex.Pattern;
 public final class KvmProbe {
 
     private static final String KVM_DEVICE_PATH = "/dev/kvm";
+    private static final String GZVM_DEVICE_PATH = "/dev/gzvm";
     private static final String KVM_SYS_MODULE_PATH = "/sys/module/kvm";
     private static final String PROC_MODULES_PATH = "/proc/modules";
     private static final String PROC_CPUINFO_PATH = "/proc/cpuinfo";
@@ -29,29 +33,54 @@ public final class KvmProbe {
             return new ProbeResult(false, "unsupported host abi=" + abi);
         }
 
-        File kvm = new File(KVM_DEVICE_PATH);
-        if (!kvm.exists()) {
-            return new ProbeResult(false, "missing /dev/kvm");
+        // stat/open is evidence only for this caller, not QEMU or guest boot.
+        String node = nodeState(KVM_DEVICE_PATH);
+        if (!"CHAR_DEVICE".equals(node)) {
+            return new ProbeResult(false, "KVM_" + node + "_GZVM_" + nodeState(GZVM_DEVICE_PATH));
         }
-        if (!kvm.canRead() || !kvm.canWrite()) {
-            return new ProbeResult(false, "permission denied");
+        FileDescriptor fd = null;
+        try {
+            fd = Os.open(KVM_DEVICE_PATH, OsConstants.O_RDWR | OsConstants.O_CLOEXEC, 0);
+            return new ProbeResult(true, "KVM_OPEN_OK_API_UNTESTED");
+        } catch (ErrnoException e) {
+            return new ProbeResult(false, "KVM_" + errnoState(e.errno) + "_GZVM_" + nodeState(GZVM_DEVICE_PATH));
+        } finally {
+            if (fd != null) {
+                try { Os.close(fd); } catch (ErrnoException ignored) { /* no promotion */ }
+            }
         }
+    }
 
-        boolean modulePresent = new File(KVM_SYS_MODULE_PATH).exists();
-        if (!modulePresent) {
-            String modulesText = readTextFile(PROC_MODULES_PATH);
-            modulePresent = hasKvmModule(modulesText);
-        }
-        if (!modulePresent) {
-            return new ProbeResult(false, "kvm kernel module unavailable");
-        }
+    public static String describeInterfaces() {
+        return "KVM=" + nodeState(KVM_DEVICE_PATH) + " | GZVM=" + nodeState(GZVM_DEVICE_PATH)
+                + " | VM execution: NOT_TESTED";
+    }
 
-        String cpuInfo = readTextFile(PROC_CPUINFO_PATH);
-        if (!supportsCpuVirtualization(abi, cpuInfo)) {
-            return new ProbeResult(false, "cpu virtualization flags unavailable");
+    private static String nodeState(String path) {
+        try {
+            return OsConstants.S_ISCHR(Os.stat(path).st_mode) ? "CHAR_DEVICE" : "NOT_CHAR_DEVICE";
+        } catch (ErrnoException e) {
+            return errnoState(e.errno);
         }
+    }
 
-        return new ProbeResult(true, "ready abi=" + abi);
+    static String errnoState(int errno) {
+        if (errno == OsConstants.EACCES || errno == OsConstants.EPERM) return "DENIED";
+        if (errno == OsConstants.ENOENT || errno == OsConstants.ENOTDIR) return "NOT_FOUND";
+        return "UNKNOWN_ERRNO_" + errno;
+    }
+
+    static boolean guestMatchesHost(String abi, String guest) {
+        if (abi == null || guest == null) return false;
+        return ("arm64-v8a".equals(abi) && "ARM64".equals(guest))
+                || ("x86_64".equals(abi) && "X86_64".equals(guest));
+    }
+
+    static ProbeResult forGuest(String guest) {
+        if (!guestMatchesHost(resolvePrimaryAbi(), guest)) {
+            return new ProbeResult(false, "HOST_GUEST_ARCH_MISMATCH_OR_UNKNOWN");
+        }
+        return probe();
     }
 
     static String resolvePrimaryAbi() {
