@@ -7,6 +7,12 @@ on:
       - 'engine/rmr/include/rmr_tcg_cache.h'
       - 'demo_cli/src/rmr_tcg_cache_selftest.c'
       - '.github/workflows/raf-tcg-adversarial.yml'
+  pull_request:
+    paths:
+      - 'engine/rmr/src/rmr_tcg_cache.c'
+      - 'engine/rmr/include/rmr_tcg_cache.h'
+      - 'demo_cli/src/rmr_tcg_cache_selftest.c'
+      - '.github/workflows/raf-tcg-adversarial.yml'
   workflow_dispatch:
 permissions:
   contents: read
