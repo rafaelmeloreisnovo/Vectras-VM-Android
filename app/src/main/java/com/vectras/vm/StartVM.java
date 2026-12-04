@@ -307,7 +307,7 @@ public class StartVM {
         QemuArgsBuilder.applyProfile(params, activity, finalextra);
         QemuArgsBuilder.applyVirtioStorageHints(params, arch, ifType, finalextra);
         QemuArgsBuilder.applyVirtioNet(params, finalextra);
-        KvmProbe.ProbeResult kvmProbe = QemuArgsBuilder.applyAcceleration(params, finalextra);
+        KvmProbe.ProbeResult kvmProbe = QemuArgsBuilder.applyAcceleration(params, finalextra, arch);
         lastResolvedProfile = profile.name();
         lastKvmEnabled = kvmProbe.enabled;
         lastKvmReason = kvmProbe.reason;

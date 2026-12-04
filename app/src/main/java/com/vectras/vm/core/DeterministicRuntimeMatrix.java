@@ -132,23 +132,18 @@ public final class DeterministicRuntimeMatrix {
             base = saturatingShiftLeft(base, 1);
         }
 
-        long align = line;
-        if (align <= 0L) {
-            align = 32L;
-        } else if (align < 32L) {
-            align = 32L;
-        }
-
-        long rem = base % align;
-        if (rem != 0L) {
-            base += align - rem;
-            if (base < 0L) {
-                base = Long.MAX_VALUE;
-            }
-        }
-
-        long clamped = Math.max(4096L, Math.min(1024L * 1024L, base));
-        return (int) clamped;
+        final long minQuantum = 4096L;
+        final long maxQuantum = 1024L * 1024L;
+        // Invalid cache-line reports cannot be satisfied inside the bounded arena.
+        // Preserve the historical bounded endpoint when the reported line exceeds the arena.
+        if (line > maxQuantum) return (int) (base == 0L ? minQuantum : maxQuantum);
+        long align = Math.max(32L, line);
+        long minAligned = ((minQuantum + align - 1L) / align) * align;
+        long maxAligned = (maxQuantum / align) * align;
+        // Clamp to feasible aligned bounds BEFORE rounding, avoiding overflow.
+        long clamped = Math.max(minAligned, Math.min(maxAligned, base));
+        long rem = clamped % align;
+        return (int) (rem == 0L ? clamped : clamped + align - rem);
     }
 
     private static int deriveIrqPeriodMicros(int line, int cores, int features) {

@@ -40,7 +40,9 @@ void RmR_QemuPlan_Autotune(const RmR_HW_Info *hw,
   }
 
   if (hw) {
-    plan->use_kvm = (hw->arch == RMR_ZERO_HW_ARCH_X86_64_U32 || hw->arch == RMR_ZERO_HW_ARCH_ARM64_U32) ? 1u : 0u;
+    /* ISA alone is not evidence of an authorized accelerator. Keep the default
+       off; an actual execution owner may set use_kvm after its own probe. */
+    plan->use_kvm = 0u;
     if (hw->cache_hint_l2 >= (512u * 1024u)) {
       plan->preset = RMR_QEMU_PRESET_PERFORMANCE;
     }

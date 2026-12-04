@@ -47,6 +47,9 @@ typedef struct {
 } RmR_TCGCache;
 
 void RmR_TCGCache_Init(RmR_TCGCache *cache);
+/* CRC-only lookup is a diagnostic candidate, NOT executable identity proof.
+ * Caller must independently validate guest bytes, translator context and lifetime.
+ * Scratch pointer is overwritten by the next lookup; exclusive caller required. */
 const u8 *RmR_TCGCache_Lookup(RmR_TCGCache *cache, u32 guest_crc32c, u32 *host_size_out);
 u8 RmR_TCGCache_Insert(RmR_TCGCache *cache,
                        u32 guest_crc32c,

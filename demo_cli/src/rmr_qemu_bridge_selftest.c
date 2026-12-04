@@ -31,7 +31,10 @@ int main(void) {
   char out[512];
   failed += expect(RmR_QemuPlan_BuildArgs(&plan, out, sizeof(out)) == 0, "build args");
   failed += expect(strstr(out, "-smp") != NULL, "args has smp");
-  failed += expect(strstr(out, "-accel kvm") != NULL, "args has kvm");
+  failed += expect(strstr(out, "-accel kvm") == NULL, "autotune never presumes kvm");
+  plan.use_kvm = 1u; /* explicit caller decision, synthetic only */
+  failed += expect(RmR_QemuPlan_BuildArgs(&plan, out, sizeof(out)) == 0, "explicit kvm args");
+  failed += expect(strstr(out, "-accel kvm") != NULL, "explicit kvm retained");
 
   {
     RmR_QemuPlan with_l4;
@@ -47,6 +50,7 @@ int main(void) {
   RmR_QemuPlan_Autotune(&hw, RMR_GUEST_ARCH_PPC, 2048u, 0u, &plan);
   failed += expect(plan.preset == RMR_QEMU_PRESET_COMPATIBILITY, "ppc preset compatibility");
   failed += expect(plan.use_virtio == 0u, "ppc disables virtio");
+  failed += expect(plan.use_kvm == 0u, "ppc does not presume kvm");
   failed += expect(plan.use_iothread == 0u, "ppc disables iothread");
   failed += expect(RmR_QemuPlan_BuildArgs(&plan, out, sizeof(out)) == 0, "build args ppc");
   failed += expect(strstr(out, "-drive if=ide") != NULL, "ppc uses ide fallback");
