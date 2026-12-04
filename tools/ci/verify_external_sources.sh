@@ -116,7 +116,7 @@ while IFS='|' read -r name url branch dest pinned_sha extra; do
       git -C "${tmp_repo}" init -q
       git -C "${tmp_repo}" remote add origin "${url}"
 
-      if ! git -C "${tmp_repo}" fetch --no-tags --filter=blob:none --depth="${FETCH_DEPTH}" \
+      if ! git -C "${tmp_repo}" fetch --no-auto-maintenance --no-tags --filter=blob:none --depth="${FETCH_DEPTH}" \
         origin "${branch_ref}:refs/remotes/origin/${branch}" >/dev/null 2>&1; then
         echo "::error::Unable to fetch branch history for ${name}: ${url}#${branch}" >&2
         rm -rf "${tmp_repo}"
@@ -125,7 +125,7 @@ while IFS='|' read -r name url branch dest pinned_sha extra; do
       fi
 
       if ! git -C "${tmp_repo}" cat-file -e "${pinned_sha}^{commit}" 2>/dev/null; then
-        if ! git -C "${tmp_repo}" fetch --no-tags --filter=blob:none --depth=1 \
+        if ! git -C "${tmp_repo}" fetch --no-auto-maintenance --no-tags --filter=blob:none --depth=1 \
           origin "${pinned_sha}" >/dev/null 2>&1; then
           echo "::error::Pinned commit cannot be fetched for ${name}: ${pinned_sha}" >&2
           rm -rf "${tmp_repo}"
