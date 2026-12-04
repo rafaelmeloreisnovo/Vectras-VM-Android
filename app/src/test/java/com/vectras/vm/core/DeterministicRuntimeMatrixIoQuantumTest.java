@@ -71,9 +71,22 @@ public class DeterministicRuntimeMatrixIoQuantumTest {
         int features = NativeFastPath.FEATURE_AVX2 | NativeFastPath.FEATURE_NEON | NativeFastPath.FEATURE_SIMD;
         int value = deriveIoQuantum(Integer.MAX_VALUE, 192, 16, features, 0);
 
-        assertEquals(1024 * 1024, value);
-        assertTrue(value > 0);
+        // 1 MiB is not divisible by 192; select the largest aligned value below it.
+        assertEquals(1048512, value);
+        assertTrue(value > 0 && value <= 1024 * 1024);
         assertEquals(0, value % 192);
+    }
+
+    @Test
+    public void deriveIoQuantum_alignsAtLowerBound() {
+        assertEquals(4224, deriveIoQuantum(1, 192, 2, 0, 0));
+        assertEquals(4128, deriveIoQuantum(1, 96, 2, 0, 0));
+    }
+
+    @Test
+    public void deriveIoQuantum_preservesBoundedEndpointForImpossibleAlignment() {
+        assertEquals(4096, deriveIoQuantum(0, Integer.MAX_VALUE, 2, 0, 0));
+        assertEquals(1024 * 1024, deriveIoQuantum(4096, Integer.MAX_VALUE, 2, 0, 0));
     }
 
     private static int deriveIoQuantum(int page, int line, int cores, int features, int kernelQuantum) {
