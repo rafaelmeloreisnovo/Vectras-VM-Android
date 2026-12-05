@@ -167,6 +167,29 @@ int main(void) {
     return 1;
   }
 
+  /* RAF adversarial: sparse zero block, force capacity denial, then retry same slot. */
+  {
+    u8 zero[2] = {0u, 0u};
+    u8 changed[2] = {1u, 0u};
+    u32 tag = 0xF001u;
+    u32 saved_words;
+    u32 slots;
+    if (!RmR_TCGCache_Insert(&g_cache_b, tag, zero, 2u, 1u, RMR_ATTR_TOROID, 4u)) return 2;
+    slots = g_cache_b.block_count;
+    saved_words = g_cache_b.store.data_word_count;
+    g_cache_b.store.data_word_count = g_cache_b.store.data_word_used;
+    if (RmR_TCGCache_Insert(&g_cache_b, tag, changed, 2u, 1u, RMR_ATTR_TOROID, 4u)) return 3;
+    host_size = 0xFFFFu;
+    if (RmR_TCGCache_Lookup(&g_cache_b, tag, &host_size) || host_size != 0u) return 4;
+    if (g_cache_b.index[slots-1u].flags & RMR_TCG_BLOCK_VALIDATED) return 5;
+    g_cache_b.store.data_word_count = saved_words;
+    if (!RmR_TCGCache_Insert(&g_cache_b, tag, changed, 2u, 1u, RMR_ATTR_TOROID, 4u)) return 6;
+    if (g_cache_b.block_count != slots) return 7;
+    host_size = 0xFFFFu;
+    if (RmR_TCGCache_Lookup((RmR_TCGCache *)0, tag, &host_size) || host_size != 0u) return 8;
+    printf("PASS_SCOPED RAF invalidation and retry slot\\n");
+  }
+
   printf("OK tcg cache selftest flipped=%llu preserved_pct=%u collapse=%u hit_ratio=%u\n",
          (unsigned long long)RmR_TCGCache_DeltaBitsFlipped(&g_cache_a),
          (unsigned)RmR_TCGCache_DeltaPreservedPct(&g_cache_a),

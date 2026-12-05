@@ -49,7 +49,9 @@ static u16 rmr_tcg_stability_score(const RmR_TCGBlock *block) {
   bias = RmR_Attractor_RetentionBias((RmR_AttractorClass)block->attractor_class);
   stability = (u32)block->coherence_score + (u32)bias;
   if (block->miss_var >= stability) return 0u;
-  return (u16)(stability - block->miss_var);
+  /* RAF: saturate before narrowing; otherwise high coherence can wrap. */
+  stability -= block->miss_var;
+  return (u16)(stability > 65535u ? 65535u : stability);
 }
 
 static u8 rmr_tcg_should_collapse(const RmR_TCGBlock *block,
@@ -89,7 +91,8 @@ void RmR_TCGCache_Init(RmR_TCGCache *cache) {
 }
 
 const u8 *RmR_TCGCache_Lookup(RmR_TCGCache *cache, u32 guest_crc32c, u32 *host_size_out) {
-  if (!cache) return (const u8 *)0;
+  if (host_size_out) *host_size_out = 0u;
+  if (!cache || cache->block_count > RMR_TCG_CACHE_MAX_BLOCKS) return (const u8 *)0;
 
   for (u32 i = 0u; i < cache->block_count; ++i) {
     RmR_TCGBlock *block = &cache->index[i];
@@ -124,7 +127,8 @@ u8 RmR_TCGCache_Insert(RmR_TCGCache *cache,
   u64 toroidal_addr;
   u16 miss_var;
 
-  if (!cache || !host_block || host_size == 0u || host_size > RMR_TCG_HOST_BLOCK_MAX) return 0u;
+  if (!cache || !host_block || host_size == 0u || host_size > RMR_TCG_HOST_BLOCK_MAX ||
+      cache->block_count > RMR_TCG_CACHE_MAX_BLOCKS) return 0u;
 
   miss_var = (u16)(miss_score > 65535u ? 65535u : miss_score);
 
@@ -153,12 +157,18 @@ u8 RmR_TCGCache_Insert(RmR_TCGCache *cache,
     toroidal_addr = dst->toroidal_addr;
   }
 
+  /* RAF: withdraw publication before mutating resident bits. A failed write
+   * leaves an explicitly invalid block; retry keeps the same logical slot.
+   * Preserve intentional sticky collapse semantics and historical bytes. */
+  dst->flags &= (u8)~RMR_TCG_BLOCK_VALIDATED;
+  dst->guest_crc32c = guest_crc32c;
+  dst->toroidal_addr = toroidal_addr;
   {
     u64 flipped_total = 0u;
     for (u32 i = 0u; i < host_size; ++i) {
       u32 flipped = 0u;
       if (!rmr_isorf_write_byte_delta(&cache->store, toroidal_addr + i,
-                                      host_block[i], &flipped)) return 0u;
+                                      host_block[i], &flipped)) return 0u; /* VALIDATED remains clear. */
       flipped_total += flipped;
     }
     cache->delta_bits_flipped += flipped_total;

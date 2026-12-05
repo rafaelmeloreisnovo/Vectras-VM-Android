@@ -7,6 +7,9 @@ import static org.mockito.Mockito.mockStatic;
 
 import android.app.Activity;
 
+import java.io.File;
+import java.io.IOException;
+
 import com.vectras.qemu.MainSettingsManager;
 
 import org.junit.Test;
@@ -21,8 +24,14 @@ import org.robolectric.annotation.Config;
 public class StartVMEnvNullCdromPathTest {
 
     @Test
-    public void env_noVmSelectedAndNullCdromPath_doesNotThrowNpe() {
+    public void env_noVmSelectedAndNullCdromPath_doesNotThrowNpe() throws IOException {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        // Synthetic resolver fixture only; StartVM.env builds arguments, never runs it.
+        File binDir = new File(activity.getFilesDir(), "distro/usr/bin");
+        assertTrue(binDir.isDirectory() || binDir.mkdirs());
+        File binary = new File(binDir, "qemu-system-x86_64");
+        assertTrue(binary.createNewFile());
+        assertTrue(binary.setExecutable(true, true));
         StartVM.cdrompath = null;
 
         try (MockedStatic<MainSettingsManager> settings = mockStatic(MainSettingsManager.class)) {
