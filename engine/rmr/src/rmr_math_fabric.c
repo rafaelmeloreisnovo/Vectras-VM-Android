@@ -2,6 +2,7 @@
 // Copyright (C) Rafael M. R. — rafaelmeloreisnovo
 #include "rmr_math_fabric.h"
 #include "rmr_ll_ops.h"
+#include "rmr_q16_spiral.h"
 
 static u32 rmr_rotl32(u32 x, u32 n){
   n &= 31u;
@@ -102,12 +103,8 @@ void RmR_MathFabric_RafaeliaExtend(RmR_MathFabricRafaeliaExt *out) {
 }
 
 u32 RmR_MathFabric_Spiral(const RmR_MathFabricRafaeliaExt *ext, u32 n) {
-  u32 result = 65536u;
-  if (!ext) return result;
-  for (u32 i = 0; i < n; i++) {
-    result = rmr_raf_q16_mul(result, ext->spiral_q16);
-  }
-  return result;
+  if (!ext) return 65536u;
+  return rmr_q16_spiral_iter(ext->spiral_q16, n);
 }
 
 u32 RmR_MathFabric_FibRafaelStep(const RmR_MathFabricRafaeliaExt *ext, u32 fn_q16) {
