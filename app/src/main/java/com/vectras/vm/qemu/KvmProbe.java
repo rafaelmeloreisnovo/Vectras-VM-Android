@@ -73,7 +73,7 @@ public final class KvmProbe {
     static boolean guestMatchesHost(String abi, String guest) {
         if (abi == null || guest == null) return false;
         return ("arm64-v8a".equals(abi) && "ARM64".equals(guest))
-                || ("x86_64".equals(abi) && "X86_64".equals(guest));
+                || ("x86_64".equals(abi) && ("X86_64".equals(guest) || "I386".equals(guest)));
     }
 
     static ProbeResult forGuest(String guest) {

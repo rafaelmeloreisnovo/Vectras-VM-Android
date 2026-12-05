@@ -11,6 +11,11 @@ public class KvmProbeTest {
     public void guestMatchesHost_rejectsCrossIsaAndUnknown() {
         assertTrue(KvmProbe.guestMatchesHost("arm64-v8a", "ARM64"));
         assertTrue(KvmProbe.guestMatchesHost("x86_64", "X86_64"));
+        assertTrue(KvmProbe.guestMatchesHost("x86_64", "I386"));
+        assertFalse(KvmProbe.guestMatchesHost("arm64-v8a", "I386"));
+        assertFalse(KvmProbe.guestMatchesHost("x86_64", "ARM64"));
+        assertFalse(KvmProbe.guestMatchesHost("x86_64", null));
+        assertFalse(KvmProbe.guestMatchesHost(null, "I386"));
         assertFalse(KvmProbe.guestMatchesHost("arm64-v8a", "X86_64"));
         assertFalse(KvmProbe.guestMatchesHost("arm64-v8a", null));
         assertFalse(KvmProbe.guestMatchesHost("arm64-v8a", "PPC"));
