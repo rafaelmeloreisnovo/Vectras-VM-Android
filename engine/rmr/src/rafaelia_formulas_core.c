@@ -14,6 +14,8 @@
  */
 #include "rafaelia_formulas_core.h"
 #include "rmr_ll_ops.h"
+#include "rmr_div_u64_u32.h"
+#include "rmr_q16_spiral.h"
 #include "rmr_corelib.h"   /* rmr_mask_u32, select_u32 */
 
 /* ─── Internal helpers ──────────────────────────────────────────────────────── */
@@ -113,17 +115,25 @@ raf_u32 raf_vortex_metric(const RafCognitiveCycle *cycles, raf_u32 n_cycles) {
 
 /*
  * [E f0.1] RetroΩ = (Fok + Fgap + Fnext) × W(Amor, Coh)
- * W = geometric mean ≈ sqrt(amor × coh). Approximated as mul + sqrt via Newton.
+ * W = geometric mean sqrt(amor × coh), floor in Q16.16.
  */
 raf_u32 raf_retroalimentar(const RafRetroVector *v,
                            raf_u32 amor_q16, raf_u32 coherence_q16) {
     raf_u32 total = q16_add_sat(v->f_ok, q16_add_sat(v->f_gap, v->f_next));
-    /* W = sqrt(amor × coh) */
-    raf_u64 w64 = q16_mul(amor_q16, coherence_q16); /* Q16.16 product */
-    /* Integer sqrt of w64 (Q16.16 → √ gives Q8.8, but we keep Q16.16 scale) */
-    raf_u64 s = w64, t = (s + 1) >> 1;
-    while (t < s) { s = t; t = (s + w64 / (s | 1)) >> 1; }
-    raf_u32 w = (raf_u32)(s & 0xFFFFFFFFu);
+    /* sqrt(Q16*Q16) is already in Q16, without premature truncation.
+     * Restoring integer square root of the full 64-bit product, no division.
+     * 32 iterations; sqrt(UINT32_MAX^2) fits u32. */
+    raf_u64 remainder = (raf_u64)amor_q16 * coherence_q16;
+    raf_u64 root = 0, bit = 1ULL << 62;
+    for (raf_u32 i = 0; i < 32u; ++i, bit >>= 2) {
+        if (remainder >= root + bit) {
+            remainder -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+    }
+    raf_u32 w = (raf_u32)root;
     return q16_mul(total, w);
 }
 
@@ -131,12 +141,7 @@ raf_u32 raf_retroalimentar(const RafRetroVector *v,
  * [E f16] Spiral(n) = (√3/2)^n  — iterated Q16.16 multiply.
  */
 raf_u32 raf_spiral(raf_u32 n) {
-    raf_u32 result = Q16_ONE;
-    raf_u32 i;
-    for (i = 0; i < n; i++) {
-        result = q16_mul(result, RAF_SPIRAL_Q16);
-    }
-    return result;
+    return rmr_q16_spiral_iter(RAF_SPIRAL_Q16, n);
 }
 
 /*
@@ -193,7 +198,7 @@ raf_u32 raf_logical_capacity(raf_u32 c_f_q16, raf_u64 states,
     if (p_bits == 0 || states == 0) return 0u;
     raf_u32 log2s = ilog2_u64(states);           /* integer log2(S) */
     /* log2s/p → Q16.16: (log2s << 16) / p */
-    raf_u64 ratio = ((raf_u64)log2s << 16) / p_bits;
+    raf_u64 ratio = rmr_div_u64_u32((raf_u64)log2s << 16, p_bits);
     raf_u32 ratio32 = (ratio > 0xFFFFFFFFULL) ? 0xFFFFFFFFu : (raf_u32)ratio;
     /* 1 - r */
     raf_u32 one_minus_r = (r_q16 > Q16_ONE) ? 0u : (Q16_ONE - r_q16);
@@ -276,7 +281,8 @@ void raf_cycle_step(const RafCognitiveCycle *in, RafCognitiveCycle *out,
 
     raf_u32 new_delta = q16_mul(delta, phi);
     raf_u32 new_sigma = q16_add_sat(sigma, q16_mul(e_verbo_q16, new_delta));
-    raf_u32 new_omega = (omega >> 1) + (phi >> 1);          /* (Ω+Φ)/2 */
+    /* floor((omega + phi)/2) without u32 overflow; preserve odd+odd carry. */
+    raf_u32 new_omega = (omega >> 1) + (phi >> 1) + (omega & phi & 1u);
     raf_u32 new_psi   = new_omega;
     raf_u32 chi_minus_rho = (chi >= rho) ? (chi - rho) : (rho - chi);
     raf_u32 new_chi   = chi_minus_rho;

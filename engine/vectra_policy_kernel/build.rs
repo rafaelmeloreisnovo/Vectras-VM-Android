@@ -24,6 +24,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../rmr/src/rmr_ll_ops.c");
     println!("cargo:rerun-if-changed=../rmr/src/rmr_corelib.c");
     println!("cargo:rerun-if-changed=../rmr/src/rmr_math_fabric.c");
+    println!("cargo:rerun-if-changed=../rmr/include/rmr_q16_spiral.h");
     println!("cargo:rerun-if-changed=../rmr/src/bitraf.c");
     println!("cargo:rerun-if-changed=../rmr/src/bitomega.c");
     println!("cargo:rerun-if-changed=../rmr/src/rmr_zipraf_core.c");
